@@ -84,7 +84,7 @@ init -20 python:
         """
         current = stats.get(name)
 
-        # Validate our training parameters.
+        # Validate our training parameters
         limit = status_number(limit, "limit")
         scale = status_number(scale, "scale")
         prof_ref = status_number(prof_ref, "prof_ref")
@@ -160,7 +160,7 @@ init -20 python:
         return property(read, write)
 
     class CharacterStatus(object):
-        """Main attributes of our beloved main character"""
+        """Canonic attributes for every character"""
 
         strength = status_attribute("strength")
         agility = status_attribute("agility")
@@ -174,6 +174,7 @@ init -20 python:
         agi = agility
         per = perception
         sword = swordsmanship
+        mag = magic
         will = willpower
         divine = divine_factor
 
@@ -247,8 +248,8 @@ init -20 python:
             # Training performance multiplier
             grade = status_number(grade, "grade")
 
-            if not 0.0 <= grade <= 1.0:
-                raise ValueError("[STATUS] Training grade should be between 0 and 1, received: %r" % grade)
+            if not 0.0 <= grade <= 2.0:
+                raise ValueError("[STATUS] Training grade should be between 0 and 2, received: %r" % grade)
 
             training_id = training["id"]
             attributes = training["gains"]
@@ -274,8 +275,7 @@ init -20 python:
             shared_context = {key: training[key] for key in shared_fields if key in training}
             planned_gains = dict()
 
-            # Calculate everything BEFORE modifying any attribute ofc, could serve well
-            # for any future implementation or changing in formula
+            # Calculate everything BEFORE modifying any attribute
             for name, config in attributes.items():
                 if not isinstance(name, str):
                     raise TypeError("[STATUS] Training attribute should be a string, not %r from '%s'" % (type(name), name))
