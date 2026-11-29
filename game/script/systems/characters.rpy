@@ -20,17 +20,19 @@ init python:
     @dataclass
     class charRegister:
         char_id:    str
-        power:      int     # (Strength?) 
-        agi:        int     # (Speed?) 
-        vit:        int     # (Health?) 
+        power:      int     # It's the average power of that character, be magical or physical
+        agi:        int     # How fast they are, more noticeable during combat through QTEs
+        vit:        int     # If you can actually hit and do damage, how much in average they can resist before dying/passing out
 
-    ## Each character gets stats like Power (strength?), Agility (speed?), Vitality (health?),
-    ## don't know for sure what they mean rn as I still need to finish the combat system.
+    ## Just a little more info, each stat can and WILL be used for different things and scenarios, this is just to get a simple
+    ## grasp of how they function mainly in combat scenes, if a character is recorrent, important, or powerful, they WILL have
+    ## a custom CharacterStatus definition from them specifically at their script, so mostly of these are only used during QTEs.
+    ## Each character gets stats like Power, Agility and Vitality, while canonically they would have the same as the player.
     characters = [
         {"id": "testing_dummy", "power": 1, "agi": 1, "vit": 1},
         {"id": "average_dummy", "power": 3, "agi": 3, "vit": 3},
         {"id": "strong_dummy", "power": 6, "agi": 6, "vit": 6},
-        {"id": "nerfed_cb", "power": 1, "agi": 1, "vit": 1},
+        {"id": "nerfed_cb", "power": 2, "agi": 2, "vit": 2},
         {"id": "cb", "power": 6, "agi": 9, "vit": 69},
         {"id": "sel", "power": 1, "agi": 1, "vit": 1}
     ]
