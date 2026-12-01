@@ -202,7 +202,8 @@ init -20 python:
                     on_press=None, on_miss=None, on_start=(), on_success=(), on_failure=(), on_end=(),
                     params=None, skin="default", visual=None, pattern="single", count=None, 
                     buttons=None, threshold=1.0, interval=0.4, layout="grid", spread=(0.6, 0.4), 
-                    hint_line=False, hint_line_ratio=0.5, hint_line_max_px=180, mirrored=False, mirror_xpos=None, mirror=None):
+                    hint_line=False, hint_line_ratio=0.5, hint_line_max_px=180, mirrored=False, mirror_xpos=None, mirror=None,
+                    difficulty="inherit", opponent=None):
         step = {
             "op": "qte",
             "kind": kind,
@@ -236,6 +237,12 @@ init -20 python:
             "mirror_xpos": mirror_xpos,
             "mirror": mirror,
         }
+
+        if difficulty != "inherit":
+            step["difficulty"] = difficulty
+        
+        if opponent is not None:
+            step["opponent"] = opponent
 
         if count is not None:
             step["count"] = count
@@ -441,7 +448,8 @@ init -20 python:
                     "interval", "layout", "spread", "hint_line",
                     "hint_line_ratio", "hint_line_max_px",
                     "mirrored", "mirror_xpos", "mirror", "on_press", "on_miss",
-                    "on_start", "on_success", "on_failure", "on_end",
+                    "on_start", "on_success", "on_failure", "on_end", "difficulty",
+                    "opponent",
                 },
             ),
         }
@@ -506,6 +514,7 @@ init -20 python:
                     qte_validate_steps(step["failure"], session)
             
                 case "qte":
+                    qte_validate_difficulty(step, session)
                     qte_validate_control(step, session)
                     qte_validate_pattern(step, session)
 

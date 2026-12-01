@@ -8,6 +8,9 @@ init 1 python:
         "parry": qte_clip("images/testing/combat_dummy/dummy_parry", duration=0.4, fit=True),
     }
 
+    QTE_VIEWS["average_dummy"] = QTE_VIEWS["testing_dummy"]
+    QTE_VIEWS["strong_dummy"] = QTE_VIEWS["testing_dummy"]
+
     QTE_VIEWS["player"] = {
         "idle": qte_clip("images/testing/player/player_test_base", fit=True),
         "prepare": qte_clip("images/testing/player/player_test_prepare", fit=True),
@@ -57,7 +60,7 @@ init 1 python:
             qte_chain(
                 "test_chain",
                 count=12,
-                duration=0.7,
+                duration=1.0,
                 skin="small_d",
                 on_start=(qte_play("enemy", "prepare")),
                 on_press=(qte_play("enemy", "attack", duration=0.2, then="prepare", then_duration=0.3, sfx=qte_sfx(sfx_test, volume=0.3), effect=qte_effect(vfx_test)), qte_play("player", "parry", duration=0.2, then="idle")),
@@ -65,8 +68,11 @@ init 1 python:
                 on_end=qte_play("enemy", "attack", then="idle", wait=True),
                 mirrored=qte_choice([True, False], mode="alternate", first="random"),
                 mirror=["player", "enemy"],
-                layout="random",
                 hint_line=True,
+                layout="random",
+                source="enemy",
+                target="player",
+                difficulty="hard",
             ),
 
             qte_say(what="Timed"),
@@ -84,6 +90,9 @@ init 1 python:
                 layout="random",
                 skin="small_d",
                 hint_line=True,
+                source="enemy",
+                target="player",
+                difficulty="hard",
             ),
 
             qte_say(what="Fim"),
@@ -95,8 +104,8 @@ label qte_testing:
 
     call qte_scene(
         "patterns_test",
-        player_stats={},
-        cast=("enemy", "testing_dummy", "enemy"),
+        player_stats=plr,
+        cast=("enemy", "average_dummy", "enemy"),
         script=demo,
     )
 

@@ -16,7 +16,7 @@ init -10 python:
             self.team = team
 
             # Each actor gets their own copy of their original stats
-            self.stats = dict(stats)
+            self.stats = stats.get_all() if isinstance(stats, CharacterStatus) else dict(stats)
     
     class QTESession:
         """
@@ -25,8 +25,9 @@ init -10 python:
         also multiple characters at the same time (known as actors).
         """
 
-        def __init__(self, scene_id, player_stats, cast, char_registry):
+        def __init__(self, scene_id, player_stats, cast, char_registry, difficulty=None):
             self.scene_id = scene_id
+            self.difficulty = qte_formula_difficulty(difficulty)
             self.state = "active"
 
             self.actors = {}
@@ -235,7 +236,9 @@ init -10 python:
         def start_qte(self, definition):
             self._require_state("active")
 
-            self.qte.start(definition)
+            effective = qte_formula_apply_balance(definition, self)
+            self.qte.start(effective)
+            
             self._qte_tick_at = None
         
         def dispatch_qte_events(self):
@@ -354,7 +357,7 @@ init -10 python:
                 "qtes": [dict(result) for result in self.qte_results],
             }
         
-label qte_scene(scene_id, scene_label=None, player_stats=None, cast=(), script=None):
+label qte_scene(scene_id, scene_label=None, player_stats=None, cast=(), script=None, difficulty=None):
     python:
         if qte_active_session is not None:
             raise RuntimeError(f"[QTE SESSION] Tried making another scene upon an existing one, current active: {qte_active_session.scene_id}, attempted: {scene_id}")
@@ -372,6 +375,7 @@ label qte_scene(scene_id, scene_label=None, player_stats=None, cast=(), script=N
             player_stats=player_stats,
             cast=cast,
             char_registry=ch_db,
+            difficulty=difficulty,
         )
     
     if script is not None:
