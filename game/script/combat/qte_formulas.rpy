@@ -11,7 +11,7 @@ init -25 python:
         "easy": (0.35, 0.25, 1.0, 7.0),
         "medium": (0.30, 0.35, 0.5, 5.0),
         "hard": (0.25, 0.50, 0.4, 3.0),
-        "extreme": (0.20, 0.70, 0.3, 2.0),
+        "extreme": (0.20, 0.60, 0.3, 2.0),
         "impossible": (0.0, 0.70, 0.1, 1.0),
     }
 
@@ -26,6 +26,16 @@ init -25 python:
         "hard": (0.17, 0.15),
         "extreme": (0.20, 0.25),
         "impossible": (0.0, 0.0),
+    }
+
+    QTE_FORMULA_PERCEPTION = {
+        "passive_k": 0.0145,
+        "passive_p": 1.2,
+        "extra_k": 0.0049,
+        "extra_p": 1.5,
+        "passive_cap": 0.15,
+        "total_cap": 0.3,
+        "adv_rate": 0.9,
     }
 
     def qte_formula_difficulty(value):
@@ -78,6 +88,19 @@ init -25 python:
             return stats.get("agility") if "agility" in stats else stats.get("agi")
 
         return getattr(stats, "agility", getattr(stats, "agi", None))
+
+    def qte_formula_read_perception(stats):
+        """
+        Read Perception from a dict or object, accepts "per" because it's shorter,
+        if both dict keys exist, the full "perception" name is choosen instead
+        """
+        if stats is None:
+            return None
+
+        if isinstance(stats, Mapping):
+            return stats.get("perception") if "perception" in stats else stats.get("per")
+
+        return getattr(stats, "perception", getattr(stats, "per", None))
 
     def qte_formula_context(player_stats, opponent_stats, difficulty):
         """
@@ -133,10 +156,10 @@ init -25 python:
 
         return math.exp(log_duration)
 
-    def qte_formula_adjust_scale(base, player_stats=None, opponent_stats=None, difficulty=None):
+    def qte_formula_adjust_scale(base, player_stats=None, opponent_stats=None, difficulty=None, player_status=None):
         """
         Make the button smaller when the opponent has higher Agility than the player,
-        if it's the opposite then look for the perception formula
+        if it's the opposite then apply a bonus from the player's Perception attribute, if it's unlocked
         """
         context = qte_formula_context(player_stats, opponent_stats, difficulty)
 
@@ -144,17 +167,63 @@ init -25 python:
             return base
 
         player, opponent, difficulty = context
+        perception = qte_formula_read_perception(player_stats)
         value = qte_formula_validate_number(base, "Base scale", positive=True)
 
         coefficient, cap = QTE_FORMULA_SCALE_RULES[difficulty]
         disadvantage = max(0.0, opponent - player)
 
-        if cap == 0 or disadvantage == 0:
-            return base
+        reduction = 0.0
+        if cap > 0 and disadvantage > 0:
+            # expm1 keeps tiny reductions accurate when the Agility gap is small
+            reduction = min(cap, -math.expm1(-coefficient * disadvantage))
 
-        # expm1 keeps tiny reductions accurate when the Agility gap is small
-        reduction = min(cap, -math.expm1(-coefficient * disadvantage))
-        return value * (1.0 - reduction)
+        perception_bonus = qte_formula_perception_bonus(perception, player, opponent, player_status=player_status)
+        return value * (1.0 - reduction + perception_bonus)
+
+    def qte_formula_perception_bonus(perception, player_agility, opponent_agility, player_status=None):
+        """Compute both passive and extra bonuses from perception attribute"""
+
+        if perception is None:
+            return 0.0
+
+        is_unlocked = getattr(player_status, "is_unlocked", None)
+        if callable(is_unlocked) and not is_unlocked("perception"):
+            return 0.0
+
+        formula = QTE_FORMULA_PERCEPTION
+
+        per = qte_formula_validate_number(perception, "Perception")
+        per = max(0.0, per)
+
+        if per == 0:
+            return 0.0
+
+        plr_agi = qte_formula_validate_number(player_agility, "Player agility", positive=True)
+        opp_agi = qte_formula_validate_number(opponent_agility, "Opponent agility", positive=True)
+
+        for name in ("passive_k", "extra_k", "adv_rate"):
+            if qte_formula_validate_number(formula[name], name) <= 0:
+                raise ValueError("[QTE FORMULA] '%s' must be a positive number, got %r" % (name, formula[name]))
+
+        for name in ("passive_p", "extra_p"):
+            qte_formula_validate_number(formula[name], name, positive=True)
+
+        # 1) Calculates the passive bonus from perception capped at passive_cap
+        passive_raw = (formula["passive_k"] * per ** formula["passive_p"])
+        passive = min(passive_raw, formula["passive_cap"])
+
+        # 2) Gets the agility advantage and if it's zero then we don't need to calculate the extra bonus
+        adv = max(0.0, plr_agi - opp_agi)
+
+        if adv == 0:
+            return passive
+
+        # 3) Calculates the extra bonus from perception and agility advantage, capped at total_cap
+        adv_factor = -math.expm1(-formula["adv_rate"] * adv)
+        extra = formula["extra_k"] * per ** formula["extra_p"] * adv_factor
+
+        return min(passive + extra, formula["total_cap"])
 
     def qte_formula_get_opponent(definition):
         """
@@ -211,6 +280,7 @@ init -25 python:
 
         player_stats = getattr(player, "stats", None)
         opponent_stats = getattr(opponent, "stats", None)
+        player_status = getattr(session, "player_status", None)
 
         context = qte_formula_context(player_stats, opponent_stats, difficulty)
 
@@ -228,7 +298,7 @@ init -25 python:
         base_skin = qte_skin(base_skin_name, base_visual)
 
         effective["visual"] = dict(base_visual)
-        effective["visual"]["scale"] = qte_formula_adjust_scale(base_skin["scale"], player_stats, opponent_stats, difficulty)
+        effective["visual"]["scale"] = qte_formula_adjust_scale(base_skin["scale"], player_stats, opponent_stats, difficulty, player_status)
 
         if "buttons" in definition:
             effective["buttons"] = []
@@ -246,7 +316,7 @@ init -25 python:
                 local_skin = qte_skin(original.get("skin", base_skin_name), local_visual)
 
                 button["visual"] = dict(original.get("visual") or {})
-                button["visual"]["scale"] = qte_formula_adjust_scale(local_skin["scale"], player_stats, opponent_stats, difficulty)
+                button["visual"]["scale"] = qte_formula_adjust_scale(local_skin["scale"], player_stats, opponent_stats, difficulty, player_status)
 
                 effective["buttons"].append(button)
 

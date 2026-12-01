@@ -27,6 +27,7 @@ init -10 python:
 
         def __init__(self, scene_id, player_stats, cast, char_registry, difficulty=None):
             self.scene_id = scene_id
+            self.player_status = player_stats
             self.difficulty = qte_formula_difficulty(difficulty)
             self.state = "active"
 

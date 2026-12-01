@@ -36,16 +36,6 @@ init -20 python:
         "willpower": (1.0, 10.0),
     }
 
-    ## Locked stats can 'add' all progress, retain a fraction on unlock, or ignore all training
-    ## why did I do all of this? Welp, depends on how the future of the novel goes, so, maybe useful I guess?
-    STATUS_LOCKED = {
-        "perception": {
-            "mode": "partial",
-            "initial": 2.0,
-            "retention": 0.5,
-        },
-    }
-
     HIDDEN_STATS = ("willpower", "divine_factor")
 
     def status_number(value, field):
@@ -225,43 +215,44 @@ init -20 python:
             self._unlocked_stats = set(self._values)
             self._locked_progress = {}
 
-            for name, settings in STATUS_LOCKED.items():
-                self._require_name(name)
+        def lock(self, name, mode="partial", initial=None, retention=0.5):
+            """Lock this character's attribute and choose how its training progress is handled"""
+            self._require_name(name)
+            self._ensure_lock_state()
 
-                if not isinstance(settings, dict):
-                    raise TypeError("[STATUS] Lock settings for '%s' must be a dictionary" % name)
+            if name in self._locked_attributes:
+                raise ValueError("[STATUS] '%s' is already locked" % name)
 
-                mode = settings.get("mode")
+            if mode not in ("add", "partial", "none"):
+                raise ValueError("[STATUS] Unknown lock mode for %s: %r" % (name, mode))
 
-                if mode not in ("add", "partial", "none"):
-                    raise ValueError("[STATUS] Unknown lock mode for '%s', %r" % (name, mode))
+            if initial is None:
+                initial = self.get(name)
+            else:
+                initial = status_number(initial, name + " initial value")
 
-                allowed = {"mode", "initial"} | ({"retention"} if mode == "partial" else set())
-                unknown = set(settings) - allowed
+            minimum, maximum = STATUS_LIMITS.get(name, (0.0, None))
 
-                if unknown:
-                    raise ValueError("[STATUS] Unknown lock settings for '%s', %r" % (name, sorted(unknown)))
+            if initial < minimum or (maximum is not None and initial > maximum):
+                raise ValueError("[STATUS] Invalid locked value for %s: %r" % (name, initial))
 
-                initial = status_number(settings.get("initial", STATUS_DEFAULTS[name]), name + " initial value")
-                minimum, maximum = STATUS_LIMITS.get(name, (0.0, None))
+            if mode == "partial":
+                retention = status_number(retention, name + " retention")
 
-                if initial < minimum or (maximum is not None and initial > maximum):
-                    raise ValueError("[STATUS] Invalid unlock value for '%s', %r" % (name, initial))
+                if not 0.0 <= retention <= 1.0:
+                    raise ValueError("[STATUS] Retention for '%s' must be between 0 and 1" % name)
 
-                normalized = {"mode": mode, "initial": initial}
+            settings = {"mode": mode, "initial": initial}
 
-                if mode == "partial":
-                    retention = status_number(settings.get("retention", 0.5), name + " retention")
+            if mode == "partial":
+                settings["retention"] = retention
 
-                    if not 0.0 <= retention <= 1.0:
-                        raise ValueError("[STATUS] Retention for '%s' must be between 0 and 1" % name)
+            self._locked_attributes[name] = settings
+            self._unlocked_stats.discard(name)
+            self._locked_progress[name] = 0.0
+            self._values[name] = self.set(name, initial)
 
-                    normalized["retention"] = retention
-
-                self._locked_attributes[name] = normalized
-                self._unlocked_stats.discard(name)
-                self._locked_progress[name] = 0.0
-                self._values[name] = self.set(name, initial)
+            return self
 
         def is_unlocked(self, name):
             self._require_name(name)
@@ -280,10 +271,10 @@ init -20 python:
             self._ensure_lock_state()
 
             if name not in self._locked_attributes:
-                raise ValueError("[STATUS] %s is not configured as a locked attribute" % name)
+                raise ValueError("[STATUS] '%s' is not configured as a locked attribute" % name)
 
             if name in self._unlocked_stats:
-                raise ValueError("[STATUS] %s is already unlocked" % name)
+                raise ValueError("[STATUS] '%s' is already unlocked" % name)
 
             settings = self._locked_attributes[name]
             if settings["mode"] == "add":
@@ -385,13 +376,13 @@ init -20 python:
                 self._require_name(name)
 
                 if name in HIDDEN_STATS:
-                    raise ValueError("[STATUS] %s can't be trained by normal means, create a special method for it instead" % name)
+                    raise ValueError("[STATUS] '%s' can't be trained by normal means, create a special method for it instead" % name)
 
                 if name in planned_gains:
                     raise ValueError("[STATUS] Duplicated training attribute: %r" % name)
 
                 if not isinstance(config, dict):
-                    raise TypeError("[STATUS] Invalid training config for %s" % name)
+                    raise TypeError("[STATUS] Invalid training config for '%s'" % name)
 
 
                 context = dict(shared_context)
@@ -444,5 +435,5 @@ init -20 python:
 
             return actual_gains
 
-default player_status = CharacterStatus(strength=2.0, agility=2.0, swordsmanship=2.0, divine_factor=5.0)
+default player_status = CharacterStatus(strength=2.0, agility=2.0, swordsmanship=2.0, divine_factor=5.0).lock("perception", mode="partial", initial=2.0, retention=0.5)
 default plr = player_status
