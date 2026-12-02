@@ -28,10 +28,17 @@ init -25 python:
         "impossible": (0.0, 0.0),
     }
 
+    ## Most of the names are self-explanatory, but explaining it anyways-
+    ## passive_k and passive_p are constants for the passive bonus formula, which is always applied if the player has perception
+    ## extra_k and extra_p are constants for the extra bonus formula, where it's only applied if the player has perception and
+    ## his agility is higher than the opponent's, otherwise just the passive is applied.
+    ## Each cap is the limit for its respective bonus, total_cap being the only and one supreme limit for both combined
+    ## adv_rate is the constant for the agility advantage factor, which is used to calculate the extra bonus, you can pump
+    ## each of these values to make the perception bonus either stronger or weaker, it's up to you
     QTE_FORMULA_PERCEPTION = {
-        "passive_k": 0.0145,
+        "passive_k": 0.015,
         "passive_p": 1.2,
-        "extra_k": 0.0049,
+        "extra_k": 0.005,
         "extra_p": 1.5,
         "passive_cap": 0.15,
         "total_cap": 0.3,
