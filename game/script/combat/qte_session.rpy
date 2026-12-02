@@ -42,6 +42,7 @@ init -10 python:
             self.audio = QTEAudio(self.qte)
             self.effects = QTEEffects(self.qte)
             self.images = QTEImages(self.qte)
+            self.texts = QTETexts(self.qte)
 
             self.run = None
             self.qte_results = []
@@ -210,6 +211,8 @@ init -10 python:
 
             self.stage.update(dt)
             self.images.update(dt)
+            self.texts.update(dt)
+
             if self.videos is not None:
                 self.videos.update(dt)
 
@@ -296,6 +299,10 @@ init -10 python:
                     self.images.apply(step)
                     return None
 
+                case "text":
+                    self.texts.apply(step)
+                    return None
+
                 case "video":
                     self.ensure_videos().apply(step)
                     return None
@@ -346,6 +353,8 @@ init -10 python:
             
             self.state = "finished"
             self.images.clear()
+            self.texts.clear()
+            
             if self.videos is not None:
                 self.videos.clear()
             qte_media_unbind(self)

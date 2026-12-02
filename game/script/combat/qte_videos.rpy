@@ -157,9 +157,9 @@ init -10 python:
 
                 else:
                     qte_require(config is not None, "Cannot change properties for video %r because it has not been shown in this scene yet" % (name,))
-                    config["properties"] = qte_image_merge_properties(config["properties"], properties)
+                    config["properties"] = qte_visual_merge_properties(config["properties"], properties)
 
-            transition = qte_image_transition(step.get("trans")) if preferences.transitions else None
+            transition = qte_visual_transition(step.get("trans")) if preferences.transitions else None
             if config is None:
                 if old is not None:
                     old.view.change(None, transition)
@@ -244,7 +244,17 @@ init -10 python:
 
     def qte_scene_objects(session, foreground=False):
         images = session.images.draw_order(foreground)
+        texts = session.texts.draw_order(foreground)
         videos = [] if session.videos is None else session.videos.draw_order(foreground)
 
-        # Keep equal-zorder items stable, with videos drawn over images
-        return sorted(images + videos, key=lambda item: (item.config["zorder"], isinstance(item, QTEVideoItem), item.serial))
+        # Keep equal-zorder items stable like images, videos or text
+        def layer_order(item):
+            if isinstance(item, QTETextItem):
+                return 2
+
+            if isinstance(item, QTEVideoItem):
+                return 1
+            
+            return 0
+
+        return sorted(images + videos + texts, key=lambda item: (item.config["zorder"], layer_order(item), item.serial))

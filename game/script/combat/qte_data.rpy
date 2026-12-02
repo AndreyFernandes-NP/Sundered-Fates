@@ -409,6 +409,11 @@ init -20 python:
                 {"at", "atl", "trans", "xpos", "ypos", "zorder", "action"},
             ),
 
+            "text": (
+                {"op", "name", "text"},
+                QTE_TEXT_OPTIONS - {"op", "name", "text"},
+            ),
+
             "video": (
                 {"op", "name"},
                 QTE_VIDEO_OPTIONS - {"op", "name"},
@@ -489,6 +494,9 @@ init -20 python:
                 
                 case "image":
                     session.images.validate(step)
+
+                case "text":
+                    session.texts.validate(step)
 
                 case "video":
                     session.ensure_videos().validate(step)

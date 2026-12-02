@@ -9,7 +9,7 @@ init python:
         return (
             session.state, interaction, None if interaction is None else interaction.view_revision,
             session.stage.revision, session.effects.revision, session.images.revision,
-            0 if session.videos is None else session.videos.revision,
+            session.texts.revision, 0 if session.videos is None else session.videos.revision,
         )
 
     def qte_ui_actor_mirrored(interaction, actor_id, follow_mirror):

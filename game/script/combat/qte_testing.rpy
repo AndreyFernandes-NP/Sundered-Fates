@@ -32,6 +32,7 @@ init 1 python:
     demo = qte_script(
             qte_show("enemy", "idle", x=0.5, y=0.5),
             qte_show("player", "idle", y=0.65, scale=0.75),
+            qte_text("test_title", "{b}QTE TEST{/b}", xpos=0.5, ypos=0.06, size=32, color="#FFFFFF", reveal=False, zorder=1),
             qte_say(what="Single"),
 
             qte_single(
@@ -72,7 +73,7 @@ init 1 python:
                 layout="random",
                 source="enemy",
                 target="player",
-                difficulty="hard",
+                difficulty="medium",
             ),
 
             qte_say(what="Timed"),
@@ -92,9 +93,10 @@ init 1 python:
                 hint_line=True,
                 source="enemy",
                 target="player",
-                difficulty="hard",
+                difficulty="medium",
             ),
 
+            qte_text("test_title", "", action="remove", trans="dissolve"),
             qte_say(what="Fim"),
             qte_end("test_finished"),
         )
