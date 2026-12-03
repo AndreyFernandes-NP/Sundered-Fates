@@ -47,6 +47,9 @@ init -5 python:
         mirrored_option = step.get("mirrored", False)
         mirror_xpos_option = step.get("mirror_xpos")
 
+        shared_start_visuals = [dict(hook) for hook in step.get("on_start", []) if hook.get("op") == "button_visual"]
+        shared_end_visuals = [dict(hook) for hook in step.get("on_end", []) if hook.get("op") == "button_visual"]
+
         if (
             isinstance(mirrored_option, (builtins.list, tuple))
             or qte_choice_info(mirrored_option) is not None
@@ -61,14 +64,14 @@ init -5 python:
         allowed = {
             "id", "kind", "source", "target",
             "duration", "params", "skin", "visual",
-            "x", "y", "on_press", "on_miss",
+            "x", "y", "on_start", "on_press", "on_end", "on_miss",
         }
 
         controls = []
 
         for index in range(count):
             extra = (overrides[index] if index < len(overrides) else {})
-            qte_require(isinstance(extra, builtins.dict) and set(extra) <= allowed, "Invalid fields in button dict; only on_press and on_miss hooks are supported there")
+            qte_require(isinstance(extra, builtins.dict) and set(extra) <= allowed, "Invalid fields in button definition")
             mirrored = qte_choose_boolean(mirrored_option, "mirrored", randomize, choice_history)
 
             mirror_xpos = (mirrored if mirror_xpos_option is None else qte_choose_boolean(mirror_xpos_option, "mirror_xpos", randomize, choice_history))
@@ -80,7 +83,6 @@ init -5 python:
             local_visual = extra.get("visual", {})
 
             qte_require(isinstance(local_visual, builtins.dict), "Button visual must be an object, instead of: %r" % (local_visual,))
-
             visual.update(local_visual)
 
             control = {
@@ -98,7 +100,9 @@ init -5 python:
             }
 
             control.update(extra)
-            control["on_press"] = qte_press_steps(extra.get("on_press", step.get("on_press")))
+            control["on_start"] = qte_reaction_steps(extra.get("on_start", shared_start_visuals), "button on_start")
+            control["on_press"] = qte_reaction_steps(extra.get("on_press", step.get("on_press")), "button on_press")
+            control["on_end"] = qte_reaction_steps(extra.get("on_end", shared_end_visuals), "button on_end")
             control["on_miss"] = qte_miss_steps(extra.get("on_miss", step.get("on_miss")))
 
             if control["mirror_xpos"]:
@@ -273,6 +277,16 @@ init -5 python:
                 "elapsed": None,
                 "result": None,
             })
+
+            if control.definition.get("on_start"):
+                self.events.append({
+                    "name": "button_start",
+                    "definition": control.definition,
+                    "result": None,
+                    "uid": control.uid,
+                    "control": control,
+                })
+
             self._view_revision += 1
 
             return control
@@ -321,13 +335,15 @@ init -5 python:
                 if (control.result is None and packet is not None and packet.get("uid") == control.uid):
                     accepted = control.input(packet["name"], **packet.get("data", {}))
 
-                    if accepted and control.definition.get("on_press"):
-                        self.events.append({
-                            "name": "press",
-                            "definition": control.definition,
-                            "result": None,
-                            "uid": control.uid,
-                        })
+                    if accepted:
+                        if control.definition.get("on_press"):
+                            self.events.append({
+                                "name": "press",
+                                "definition": control.definition,
+                                "result": None,
+                                "uid": control.uid,
+                                "control": control,
+                            })
 
                 if control.result is None:
                     control.update(dt)
@@ -343,6 +359,16 @@ init -5 python:
                             "definition": control.definition,
                             "result": control.result,
                             "uid": control.uid,
+                            "control": control,
+                        })
+
+                    if control.definition.get("on_end"):
+                        self.events.append({
+                            "name": "button_end",
+                            "definition": control.definition,
+                            "result": control.result,
+                            "uid": control.uid,
+                            "control": control,
                         })
 
                     self.results[control.uid] = dict(control.result, uid=control.uid)

@@ -28,6 +28,7 @@ init -10 python:
                 raise RuntimeError("[QTE CORE] Finish the previous instance before calling it again: %r" % (self.current,))
             
             self.current = QTEPatternRun(definition, self.event_data, self.button_history, self.choice_history)
+            self.events.extend(self.current.drain_events())
             self.announced = False
 
         def set_visual_active(self, active):
@@ -141,7 +142,7 @@ init -10 python:
             elif name in ("success", "failure"):
                 parent_context.last_result = event["result"]
 
-                end_steps = definition.get("on_end", [])
+                end_steps = [step for step in definition.get("on_end", []) if step.get("op") != "button_visual"]
 
                 if end_steps:
                     self.stack.append(QTEFrame(end_steps, QTEContext(event)))
@@ -149,7 +150,7 @@ init -10 python:
             else:
                 raise RuntimeError(f"[QTE RUN] Unknown type of lifecycle event '{name}', should be either 'success' or 'failure'")
             
-            steps = definition.get("on_" + name, [])
+            steps = [step for step in definition.get("on_" + name, []) if step.get("op") != "button_visual"]
 
             if steps:
                 self.stack.append(QTEFrame(steps, QTEContext(event)))

@@ -346,21 +346,24 @@ init -20 python:
 
         return value
 
-    def qte_reaction_steps(value, hook_name):
+    def qte_reaction_steps(value, hook_name, allow_button_visual=True):
         if value is None:
             return []
 
         if isinstance(value, builtins.dict):
             value = [value]
 
-        qte_require(isinstance(value, (builtins.list, tuple)), hook_name + " must be a show/play/sfx/effect instruction, a list, or None, received: %r" % (value,))
+        qte_require(isinstance(value, (builtins.list, tuple)), hook_name + " must be a valid QTE feedback instruction, a list, or None, received: %r" % (value,))
 
         steps = []
         allowed = {"show", "play", "sfx", "effect", "image", "video", "data_set"}
 
+        if allow_button_visual:
+            allowed.add("button_visual")
+
         for entry in value:
             op = entry.get("op") if isinstance(entry, builtins.dict) else None
-            qte_require(isinstance(op, str) and op in allowed, hook_name + " only accepts show, play, sfx, effect, image, video and data_set instructions, not %r" % (entry,))
+            qte_require(isinstance(op, str) and op in allowed, hook_name + " contains an unsupported feedback instruction: %r" % (entry,))
 
             step = dict(entry)
 
@@ -378,9 +381,15 @@ init -20 python:
         return qte_reaction_steps(value, "on_press")
 
     def qte_miss_steps(value):
-        return qte_reaction_steps(value, "on_miss")
+        return qte_reaction_steps(value, "on_miss", allow_button_visual=False)
 
-    def qte_validate_steps(steps, session):
+    def qte_btn_visual(name):
+        qte_require(isinstance(name, str) and bool(name.strip()), "qte_btn_visual requires a transform name")
+        qte_visual_transform(name)
+
+        return {"op": "button_visual", "name": name.strip()}
+
+    def qte_validate_steps(steps, session, allow_button_visual=False):
         qte_require(isinstance(steps, builtins.list), "Steps must be a valid list")
 
         schemas = {
@@ -421,6 +430,11 @@ init -20 python:
 
             "data_set": (
                 {"op", "key", "value"},
+                set(),
+            ),
+
+            "button_visual": (
+                {"op", "name"},
                 set(),
             ),
 
@@ -501,6 +515,11 @@ init -20 python:
                 case "video":
                     session.ensure_videos().validate(step)
 
+                case "button_visual":
+                    qte_require(allow_button_visual, "qte_btn_visual is only valid in on_start, on_press, and on_end button hooks")
+                    qte_require(isinstance(step["name"], str) and bool(step["name"].strip()), "button_visual requires a transform name")
+                    qte_visual_transform(step["name"])
+
                 case "data_set":
                     qte_require(isinstance(step["key"], str) and bool(step["key"].strip()), "Event data key must be a non-empty string")
             
@@ -532,7 +551,11 @@ init -20 python:
                         qte_require(value is None or isinstance(value, str), f"'{key}' must be a string or None")
 
                     for hook in ("on_start", "on_success", "on_failure", "on_end"):
-                        qte_validate_steps(step.get(hook, []), session)
+                        qte_validate_steps(
+                            step.get(hook, []),
+                            session,
+                            allow_button_visual=hook in ("on_start", "on_end"),
+                        )
     
     def qte_validate_control(control, session):
         qte_require(isinstance(control["id"], str) and bool(control["id"].strip()), "Invalid control ID, got: %r" % (control["id"],))
@@ -563,16 +586,15 @@ init -20 python:
 
             if choice is not None:
                 options = choice["options"]
+
             elif isinstance(value, (builtins.list, tuple)):
                 options = value
+
             else:
                 qte_require(type(value) is bool, option_name + " must be a boolean, a boolean list, or qte_choice")
                 return
 
-            qte_require(
-                bool(options) and all(type(option) is bool for option in options),
-                option_name + " options must be a non-empty list of booleans",
-            )
+            qte_require(bool(options) and all(type(option) is bool for option in options), option_name + " options must be a non-empty list of booleans")
 
         mirrored = control.get("mirrored", False)
         mirror_xpos = control.get("mirror_xpos")
@@ -598,7 +620,11 @@ init -20 python:
 
                 session.actor(control[key])
         
-        qte_validate_steps(qte_press_steps(control.get("on_press")), session)
+        qte_validate_steps(qte_press_steps(control.get("on_press")), session, allow_button_visual=True)
         qte_validate_steps(qte_miss_steps(control.get("on_miss")), session)
+
+        if control.get("op") != "qte":
+            qte_validate_steps(control.get("on_start", []), session, allow_button_visual=True)
+            qte_validate_steps(control.get("on_end", []), session, allow_button_visual=True)
 
 # Dante. Wny are you coding and not grinding mirror dungeons, Danteh?

@@ -35,6 +35,7 @@ init -10 python:
             self.actions = []
             self.waiting = None
 
+            self.button_effects = QTEButtonEffects()
             self.qte = QTEManager()
             self.stage = QTEStage(self)
             self.media = None
@@ -210,6 +211,7 @@ init -10 python:
             qte_require(qte_number(dt) and dt >= 0, "Invalid scene delta time")
 
             self.stage.update(dt)
+            self.button_effects.update(dt)
             self.images.update(dt)
             self.texts.update(dt)
 
@@ -242,6 +244,7 @@ init -10 python:
 
             effective = qte_formula_apply_balance(definition, self)
             self.qte.start(effective)
+            self.dispatch_qte_events()
             
             self._qte_tick_at = None
         
@@ -250,11 +253,33 @@ init -10 python:
                 raise RuntimeError("[QTE SESSION] A script should be running to start any QTE")
 
             for event in self.qte.drain_events():
-                if event["name"] in ("press", "miss"):
-                    hook_name = "on_" + event["name"]
+                if event["name"] in ("press", "miss", "button_start", "button_end"):
+                    hook_name = {
+                        "press": "on_press",
+                        "miss": "on_miss",
+                        "button_start": "on_start",
+                        "button_end": "on_end",
+                    }[event["name"]]
+                    control = event["control"]
 
                     for step in event["definition"][hook_name]:
-                        self.apply_feedback(step)
+                        step = qte_resolve_event_refs(step, self)
+
+                        if step["op"] == "button_visual":
+                            if event["name"] == "press" and control.result is not None:
+                                continue
+
+                            visual_event = {
+                                "button_start": "start",
+                                "press": "press",
+                                "miss": "miss",
+                                "button_end": "end",
+                            }[event["name"]]
+                            
+                            control.visual.play(step["name"], visual_event, self.button_effects)
+
+                        else:
+                            self.apply_feedback(step)
 
                 else:
                     self.run.handle(event)
@@ -354,6 +379,7 @@ init -10 python:
             self.state = "finished"
             self.images.clear()
             self.texts.clear()
+            self.button_effects.clear()
             
             if self.videos is not None:
                 self.videos.clear()

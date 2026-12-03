@@ -73,13 +73,51 @@ init -15 python:
 
             self.visual = QTEButtonVisual(self)
 
+        def update(self, dt):
+            super().update(dt)
+            self.visual.update(dt)
+
         def input(self, name, **data):
             if self.result is not None or name != "click":
                 return False
 
             self.finish(True, "completed")
             return True
+
+    class QTEMultiClick(QTEClick):
+        @staticmethod
+        def validate(params):
+            qte_require(isinstance(params, builtins.dict) and set(params) <= {"clicks"}, "multi_click params only accepts 'clicks'")
+
+            clicks = params.get("clicks", 5)
+            qte_require(type(clicks) is int and clicks > 0, "multi_click clicks must be a positive integer")
+
+        def __init__(self, definition):
+            super().__init__(definition)
+
+            self.clicks_required = definition.get("params", {}).get("clicks", 5)
+            self.clicks_completed = 0
+
+        def input(self, name, **data):
+            if self.result is not None or name != "click":
+                return False
+
+            self.clicks_completed += 1
+            self.invalidate_view()
+
+            if self.clicks_completed >= self.clicks_required:
+                self.finish(True, "completed")
+
+            return True
+
+        def finish(self, success, reason):
+            super().finish(success, reason)
+            self.result.update({
+                "clicks": self.clicks_completed,
+                "required_clicks": self.clicks_required,
+            })
         
     QTE_INPUT_TYPES = {
         "click": QTEClick,
+        "multi_click": QTEMultiClick,
     }

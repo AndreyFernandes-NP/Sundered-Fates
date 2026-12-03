@@ -10,6 +10,7 @@ init python:
             session.state, interaction, None if interaction is None else interaction.view_revision,
             session.stage.revision, session.effects.revision, session.images.revision,
             session.texts.revision, 0 if session.videos is None else session.videos.revision,
+            session.button_effects.revision,
         )
 
     def qte_ui_actor_mirrored(interaction, actor_id, follow_mirror):
@@ -125,6 +126,11 @@ screen qte_scene_view(session):
     for item index (type(item).__name__, item.name, item.serial) in qte_scene_objects(session, True):
         add item.view
 
+    for animation index animation["serial"] in session.button_effects.items:
+        add animation["view"]:
+            pos (animation["x"], animation["y"])
+            anchor (0.5, 0.5)
+
 screen qte_wait_screen(session):
     modal True
     zorder 200
@@ -202,17 +208,17 @@ screen qte_click_control(session, group, interaction):
                 at Transform(function=visual.animate_approach, subpixel=True, xzoom=-1 if definition.get("mirrored", False) else 1)
 
         imagebutton:
-            idle visual.skin["idle"]
-            hover visual.skin["hover"]
-            insensitive visual.skin["idle"]
+            idle visual.view
+            hover visual.view
+            insensitive visual.view
 
             align (0.5, 0.5)
             padding (0, 0)
             focus_mask None
             keysym None
             sensitive session.state == "active"
-
-            at Transform(function=visual.animate_button, subpixel=True, xzoom=-1 if definition.get("mirrored", False) else 1)
+            hovered Function(visual.set_hovered, True, _update_screens=False)
+            unhovered Function(visual.set_hovered, False, _update_screens=False)
 
             action Function(qte_ui_input, session, group, interaction, "click", _update_screens=False)
 
